@@ -1,0 +1,23 @@
+{
+  "name": "telegram-video-downloader",
+  "version": "1.0.0",
+  "description": "Web interface to log in to Telegram, browse chats, preview videos, and save videos to files",
+  "type": "module",
+  "main": "src/server.js",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview --host 127.0.0.1 --port 4173 --strictPort",
+    "start": "node src/server.js",
+    "start:local": "node src/server.js",
+    "test": "node --test test/*.test.js"
+  },
+  "dependencies": {
+    "express": "^4.21.2",
+    "qrcode": "^1.5.4",
+    "teleproto": "^1.234.0"
+  },
+  "devDependencies": {
+    "vite": "^6.2.0"
+  }
+}

@@ -1,0 +1,284 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Telegram Video Downloader</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0%25' stop-color='%232aabee'/%3E%3Cstop offset='100%25' stop-color='%23229ed9'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='64' height='64' rx='16' fill='url(%23g)'/%3E%3Cpath d='M25 20l22 12-22 12V20z' fill='%23fff'/%3E%3C/svg%3E" />
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body>
+  <div id="toast-container" class="toast-container" aria-live="polite"></div>
+
+  <!-- AUTHENTICATION VIEW -->
+  <main id="auth-view" class="auth-view">
+    <div class="auth-shell">
+      <header class="auth-header">
+        <div class="brand">
+          <div class="brand-logo" aria-hidden="true">
+            <svg viewBox="0 0 24 24" width="26" height="26" fill="currentColor">
+              <path d="M9.78 18.65l.28-4.23 7.68-6.92c.34-.31-.07-.46-.52-.19L7.74 13.3 3.64 12c-.88-.25-.89-.86.2-1.3l15.97-6.16c.73-.33 1.43.18 1.15 1.3l-2.72 12.81c-.19.91-.74 1.13-1.5.71L12.6 16.3l-1.99 1.93c-.23.23-.42.42-.83.42z"/>
+            </svg>
+          </div>
+          <div>
+            <h1>Telegram Video Downloader</h1>
+            <p class="subtitle">Sign in directly via Telegram MTProto, browse chats, stream &amp; save videos to files</p>
+          </div>
+        </div>
+        <button type="button" id="auth-settings-btn" class="btn btn-ghost">⚙ Download Settings</button>
+      </header>
+
+      <div id="auth-connecting-banner" class="banner banner-info hidden">
+        <span class="spinner"></span>
+        <span>Connecting to Telegram servers...</span>
+      </div>
+
+      <section class="card credentials-card">
+        <div class="card-header-row">
+          <div>
+            <h2>1. Telegram API Credentials</h2>
+            <p class="muted">Required once by Telegram's client protocol. Stored locally only on this PC.</p>
+          </div>
+          <span id="creds-status-badge" class="pill pill-neutral">Not Configured</span>
+        </div>
+
+        <form id="credentials-form" class="creds-grid" novalidate>
+          <div class="field">
+            <label for="api-id-input">API ID</label>
+            <input id="api-id-input" type="text" inputmode="numeric" placeholder="e.g. 12345678" autocomplete="off" />
+          </div>
+          <div class="field">
+            <label for="api-hash-input">API Hash</label>
+            <input id="api-hash-input" type="password" placeholder="32-character api_hash" autocomplete="off" />
+          </div>
+          <div class="creds-action">
+            <button type="submit" id="save-creds-btn" class="btn btn-secondary">Save Credentials</button>
+          </div>
+        </form>
+
+        <details id="api-guide-details" class="guide-details">
+          <summary>How to get your free Telegram API ID &amp; Hash (30s)</summary>
+          <ol class="guide-steps">
+            <li>Open <a href="https://my.telegram.org" target="_blank" rel="noopener noreferrer">https://my.telegram.org</a> in your browser and sign in with your Telegram phone number.</li>
+            <li>Click <strong>API development tools</strong>.</li>
+            <li>If prompted to create a new application, fill in any App title and Short name (e.g. <code>VideoSaver</code>), choose <strong>Desktop</strong>, and submit.</li>
+            <li>Copy your <strong>App api_id</strong> (numbers) and <strong>App api_hash</strong> (32 hex characters) into the fields above.</li>
+          </ol>
+        </details>
+      </section>
+
+      <section class="card login-card">
+        <h2>2. Sign In to Your Telegram Account</h2>
+
+        <div class="tabs" role="tablist" aria-label="Telegram sign-in method">
+          <button type="button" role="tab" id="tab-phone" class="tab active" aria-selected="true">Phone Number</button>
+          <button type="button" role="tab" id="tab-qr" class="tab" aria-selected="false">QR Code</button>
+        </div>
+
+        <div id="auth-error-box" class="banner banner-error hidden" role="alert"></div>
+
+        <!-- Phone Login Panel -->
+        <div id="panel-phone" class="login-panel">
+          <form id="phone-start-form" class="stack" novalidate>
+            <div class="field">
+              <label for="phone-input">Phone Number (International Format)</label>
+              <input id="phone-input" type="tel" placeholder="+15551234567" autocomplete="tel" />
+              <small class="muted">Include your country code, e.g. +1, +44, +81, +82.</small>
+            </div>
+            <div class="row-actions">
+              <button type="submit" id="send-code-btn" class="btn btn-primary">Send Login Code</button>
+            </div>
+          </form>
+
+          <!-- Dynamic Verification Step (OTP Code / 2FA Password / Email) -->
+          <form id="auth-verify-form" class="stack hidden" novalidate>
+            <div id="verify-prompt-info" class="banner banner-info"></div>
+            <div class="field">
+              <label id="verify-input-label" for="verify-input">Verification Code</label>
+              <input id="verify-input" type="text" autocomplete="one-time-code" />
+              <small id="verify-input-hint" class="muted"></small>
+            </div>
+            <div class="row-actions">
+              <button type="submit" id="verify-submit-btn" class="btn btn-primary">Verify &amp; Sign In</button>
+              <button type="button" id="auth-reset-btn" class="btn btn-ghost">Back / Start Over</button>
+            </div>
+          </form>
+        </div>
+
+        <!-- QR Code Login Panel -->
+        <div id="panel-qr" class="login-panel hidden">
+          <div id="qr-idle-state" class="qr-box">
+            <p class="muted">Scan a QR code with the Telegram mobile app — no SMS code needed.</p>
+            <button type="button" id="generate-qr-btn" class="btn btn-primary">Generate QR Code</button>
+          </div>
+
+          <div id="qr-active-state" class="qr-box hidden">
+            <div class="qr-frame">
+              <img id="qr-image" alt="Telegram Login QR Code" width="240" height="240" />
+            </div>
+            <ol class="qr-instructions">
+              <li>Open <strong>Telegram</strong> on your phone.</li>
+              <li>Go to <strong>Settings &rarr; Devices &rarr; Link Desktop Device</strong>.</li>
+              <li>Point your camera at this QR code.</li>
+            </ol>
+            <p class="muted small">QR code refreshes automatically while waiting.</p>
+            <button type="button" id="qr-cancel-btn" class="btn btn-ghost">Cancel QR Login</button>
+          </div>
+        </div>
+      </section>
+    </div>
+  </main>
+
+  <!-- WORKSPACE VIEW (AUTHENTICATED) -->
+  <div id="workspace-view" class="workspace hidden">
+    <!-- Left Sidebar: Chats -->
+    <aside class="sidebar">
+      <div class="sidebar-top">
+        <div class="user-badge">
+          <div id="user-avatar" class="avatar avatar-self">TG</div>
+          <div class="user-meta">
+            <div id="user-display-name" class="user-name">Telegram User</div>
+            <div id="user-username" class="user-handle muted">@username</div>
+          </div>
+        </div>
+        <div class="sidebar-actions">
+          <button type="button" id="open-settings-btn" class="icon-btn" title="Download Settings">⚙</button>
+          <button type="button" id="logout-btn" class="btn btn-ghost btn-sm">Log Out</button>
+        </div>
+      </div>
+
+      <div class="sidebar-controls">
+        <input id="chat-search-input" type="search" placeholder="Filter chats..." autocomplete="off" />
+        <form id="jump-chat-form" class="jump-row">
+          <input id="jump-chat-input" type="text" placeholder="@username or t.me/link" autocomplete="off" />
+          <button type="submit" class="btn btn-secondary btn-sm">Open</button>
+        </form>
+      </div>
+
+      <div id="dialogs-list" class="dialogs-list" role="listbox" aria-label="Telegram chats"></div>
+    </aside>
+
+    <!-- Center Pane: Videos & Messages -->
+    <section class="main-pane">
+      <header class="main-header">
+        <div class="chat-title-wrap">
+          <h2 id="active-chat-title">Select a chat</h2>
+          <span id="active-chat-badge" class="pill pill-neutral hidden"></span>
+        </div>
+        <div class="header-tools">
+          <div class="filter-pills" role="tablist" aria-label="Media filter">
+            <button type="button" class="filter-pill active" data-mode="videos">🎬 Videos</button>
+            <button type="button" class="filter-pill" data-mode="files">📁 Video Files</button>
+            <button type="button" class="filter-pill" data-mode="round">⭕ Round Videos</button>
+            <button type="button" class="filter-pill" data-mode="all">💬 All Messages</button>
+          </div>
+          <button type="button" id="refresh-messages-btn" class="btn btn-ghost btn-sm" title="Refresh messages">↻ Refresh</button>
+          <button type="button" id="toggle-downloads-btn" class="btn btn-secondary btn-sm">
+            📥 Downloads <span id="downloads-count-badge" class="count-badge">0</span>
+          </button>
+        </div>
+      </header>
+
+      <div id="batch-bar" class="batch-bar hidden">
+        <label class="checkbox-label">
+          <input type="checkbox" id="select-all-checkbox" />
+          <span>Select All</span>
+        </label>
+        <span id="selected-count-label" class="muted">0 selected</span>
+        <div class="batch-actions">
+          <button type="button" id="batch-download-btn" class="btn btn-primary btn-sm" disabled>💾 Save Selected to Disk (0)</button>
+        </div>
+      </div>
+
+      <div id="messages-scroll" class="messages-scroll">
+        <div id="messages-empty" class="empty-state">
+          <div class="empty-icon">🎬</div>
+          <h3>Choose a Telegram chat on the left</h3>
+          <p class="muted">Browse videos from Saved Messages, channels, groups, or private chats and save them directly to disk or via browser download.</p>
+        </div>
+        <div id="videos-grid" class="videos-grid hidden"></div>
+        <div id="load-more-wrap" class="load-more-wrap hidden">
+          <button type="button" id="load-more-btn" class="btn btn-secondary">Load Older Videos</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- Right Drawer: Downloads Manager -->
+    <aside id="downloads-drawer" class="downloads-drawer">
+      <div class="drawer-header">
+        <div>
+          <h3>Downloads</h3>
+          <div class="save-path-row">
+            <span id="drawer-save-dir" class="save-dir-text" title=""></span>
+            <button type="button" id="drawer-change-dir-btn" class="link-btn">Change Folder</button>
+          </div>
+        </div>
+        <button type="button" id="clear-finished-btn" class="btn btn-ghost btn-sm">Clear Finished</button>
+      </div>
+
+      <div id="downloads-list" class="downloads-list">
+        <div class="empty-downloads muted">No downloads yet. Click <strong>Save to Folder</strong> on any video.</div>
+      </div>
+    </aside>
+  </div>
+
+  <!-- VIDEO PLAYER MODAL -->
+  <div id="player-modal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="player-title">
+    <div class="modal-backdrop" data-close-modal="player-modal"></div>
+    <div class="modal-dialog modal-video">
+      <header class="modal-header">
+        <div>
+          <h3 id="player-title">Video Preview</h3>
+          <p id="player-subtitle" class="muted small"></p>
+        </div>
+        <button type="button" class="icon-btn" data-close-modal="player-modal" aria-label="Close video player">✕</button>
+      </header>
+      <div class="video-stage">
+        <video id="video-player" controls playsinline preload="metadata"></video>
+      </div>
+      <div id="player-caption" class="player-caption muted hidden"></div>
+      <footer class="modal-footer">
+        <button type="button" id="player-save-disk-btn" class="btn btn-primary">💾 Save to Folder</button>
+        <a id="player-browser-save-link" class="btn btn-secondary" download>⬇ Browser Save</a>
+      </footer>
+    </div>
+  </div>
+
+  <!-- SETTINGS MODAL -->
+  <div id="settings-modal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="settings-title">
+    <div class="modal-backdrop" data-close-modal="settings-modal"></div>
+    <div class="modal-dialog">
+      <header class="modal-header">
+        <h3 id="settings-title">Download Settings</h3>
+        <button type="button" class="icon-btn" data-close-modal="settings-modal" aria-label="Close settings">✕</button>
+      </header>
+      <form id="settings-form" class="modal-body stack" novalidate>
+        <div class="field">
+          <label for="settings-download-dir">Local Save Folder Path</label>
+          <input id="settings-download-dir" type="text" placeholder="C:\Users\...\Downloads\TelegramVideos" />
+          <small class="muted">Videos saved via "Save to Folder" are written directly here.</small>
+        </div>
+
+        <label class="checkbox-label switch-row">
+          <input id="settings-organize-chat" type="checkbox" />
+          <span>Create a subfolder per chat name</span>
+        </label>
+
+        <div class="field">
+          <label for="settings-concurrency">Max Simultaneous Downloads (1–4)</label>
+          <input id="settings-concurrency" type="number" min="1" max="4" step="1" />
+        </div>
+
+        <div id="settings-error" class="banner banner-error hidden"></div>
+
+        <footer class="modal-footer">
+          <button type="button" class="btn btn-ghost" data-close-modal="settings-modal">Cancel</button>
+          <button type="submit" id="save-settings-btn" class="btn btn-primary">Save Settings</button>
+        </footer>
+      </form>
+    </div>
+  </div>
+
+  <script type="module" src="/app.js"></script>
+</body>
+</html>
